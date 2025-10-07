@@ -4,7 +4,7 @@ namespace robot
 {
 
 ControlCore::ControlCore(const rclcpp::Logger& logger) 
-  : logger_(logger), lookahead_distance_(1.0), linear_speed_(0.5) {}
+  : logger_(logger), lookahead_distance_(1.0), linear_speed_(1.0) {}
 
 void ControlCore::processPath(const nav_msgs::msg::Path::SharedPtr msg) {
     current_path_ = msg;
