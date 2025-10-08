@@ -29,9 +29,10 @@ class ControlCore {
     double lookahead_distance_;
     double linear_speed_;
 
+    double findLateralError(double robot_x, double robot_y, size_t& nearest_idx);
+    double normalizeAngle(double angle);
+
     // Helper functions for calculation
-    std::optional<geometry_msgs::msg::PoseStamped> findLookaheadPoint(double robot_x, double robot_y);
-    double calculateSteeringAngle(double robot_x, double robot_y, const geometry_msgs::msg::PoseStamped& lookahead_point);
     double computeDistance(double x1, double y1, double x2, double y2);
     double extractYaw(const geometry_msgs::msg::Quaternion &quat);
 };

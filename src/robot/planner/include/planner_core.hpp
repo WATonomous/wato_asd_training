@@ -43,7 +43,7 @@ private:
                   const geometry_msgs::msg::Pose &start,
                   const geometry_msgs::msg::PointStamped &goal,
                   std::vector<geometry_msgs::msg::PoseStamped> &band,
-                  int num_initial_poses = 20);
+                  int num_initial_poses = 40);
 
     void optimizeBand(const nav_msgs::msg::OccupancyGrid &map,
                       std::vector<geometry_msgs::msg::PoseStamped> &band);
