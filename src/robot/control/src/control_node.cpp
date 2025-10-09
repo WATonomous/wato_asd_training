@@ -1,16 +1,22 @@
 #include "control_node.hpp"
 
 ControlNode::ControlNode(): Node("control"), control_(robot::ControlCore(this->get_logger())) {
-  path_sub_ = this->create_subscription<nav_msgs::msg::Path>(
+  map_sub_ = create_subscription<nav_msgs::msg::OccupancyGrid>("/map", 10, std::bind(&ControlNode::mapCallback, this, std::placeholders::_1));
+
+  path_sub_ = create_subscription<nav_msgs::msg::Path>(
       "/path", 10, std::bind(&ControlNode::pathCallback, this, std::placeholders::_1));
 
-  odom_sub_ = this->create_subscription<nav_msgs::msg::Odometry>(
+  odom_sub_ = create_subscription<nav_msgs::msg::Odometry>(
       "/odom/filtered", 10, std::bind(&ControlNode::odomCallback, this, std::placeholders::_1));
 
-  cmd_vel_pub_ = this->create_publisher<geometry_msgs::msg::Twist>("/cmd_vel", 10);
+  cmd_vel_pub_ = create_publisher<geometry_msgs::msg::Twist>("/cmd_vel", 10);
 
-  control_timer_ = this->create_wall_timer(
-      std::chrono::milliseconds(100), std::bind(&ControlNode::controlLoop, this));
+  control_timer_ = create_wall_timer(
+      std::chrono::milliseconds(80), std::bind(&ControlNode::controlLoop, this));
+}
+
+void ControlNode::mapCallback(const nav_msgs::msg::OccupancyGrid::SharedPtr msg) {
+  current_map_ = *msg;
 }
 
 void ControlNode::pathCallback(const nav_msgs::msg::Path::SharedPtr msg) {
@@ -22,7 +28,7 @@ void ControlNode::odomCallback(const nav_msgs::msg::Odometry::SharedPtr msg) {
 }
 
 void ControlNode::controlLoop() {
-    geometry_msgs::msg::Twist cmd_vel = control_.generateCommand();
+    geometry_msgs::msg::Twist cmd_vel = control_.generateCommand(current_map_);
 
     cmd_vel_pub_->publish(cmd_vel);
 }

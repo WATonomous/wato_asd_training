@@ -1,82 +1,88 @@
-#pragma once
+#ifndef PLANNER_CORE_HPP_
+#define PLANNER_CORE_HPP_
 
-#include <rclcpp/rclcpp.hpp>
-#include <nav_msgs/msg/occupancy_grid.hpp>
-#include <nav_msgs/msg/path.hpp>
-#include <geometry_msgs/msg/pose.hpp>
-#include <geometry_msgs/msg/point_stamped.hpp>
-#include <geometry_msgs/msg/pose_stamped.hpp>
+#include "rclcpp/rclcpp.hpp"
+#include "nav_msgs/msg/occupancy_grid.hpp"
+#include "geometry_msgs/msg/point_stamped.hpp"
+#include "geometry_msgs/msg/pose.hpp"
 #include "nav_msgs/msg/odometry.hpp"
-#include <deque>
-#include <vector>
+#include "nav_msgs/msg/path.hpp"
 
-namespace robot {
+namespace robot
+{
 
-struct CellIndex {
-    int x;
-    int y;
-    CellIndex() : x(0), y(0) {}
-    CellIndex(int _x, int _y) : x(_x), y(_y) {}
-    bool operator==(const CellIndex &o) const { return x == o.x && y == o.y; }
+struct CellIndex
+{
+  int x;
+  int y;
+ 
+  CellIndex(int xx, int yy) : x(xx), y(yy) {}
+  CellIndex() : x(0), y(0) {}
+ 
+  bool operator==(const CellIndex &other) const
+  {
+    return (x == other.x && y == other.y);
+  }
+ 
+  bool operator!=(const CellIndex &other) const
+  {
+    return (x != other.x || y != other.y);
+  }
+};
+ 
+// Hash function for CellIndex so it can be used in std::unordered_map
+struct CellIndexHash
+{
+  std::size_t operator()(const CellIndex &idx) const
+  {
+    // A simple hash combining x and y
+    return std::hash<int>()(idx.x) ^ (std::hash<int>()(idx.y) << 1);
+  }
 };
 
-struct CellIndexHash {
-    std::size_t operator()(const CellIndex &c) const noexcept {
-        return (static_cast<std::size_t>(c.x) << 32) ^ static_cast<std::size_t>(c.y);
-    }
+// Structure representing a node in the A* open set
+struct AStarNode
+{
+  CellIndex index;
+  double f_score;  // f = g + h
+ 
+  AStarNode(CellIndex idx, double f) : index(idx), f_score(f) {}
+};
+ 
+// Comparator for the priority queue (min-heap by f_score)
+struct CompareF
+{
+  bool operator()(const AStarNode &a, const AStarNode &b)
+  {
+    // We want the node with the smallest f_score on top
+    return a.f_score > b.f_score;
+  }
 };
 
 class PlannerCore {
-public:
-    PlannerCore(const rclcpp::Logger &logger);
+  public:
+    explicit PlannerCore(const rclcpp::Logger& logger);
 
     nav_msgs::msg::Path planPath(
-        const nav_msgs::msg::OccupancyGrid &map,
-        const geometry_msgs::msg::Pose &start,
-        const geometry_msgs::msg::PointStamped &goal);
+      const nav_msgs::msg::OccupancyGrid &map,
+      const geometry_msgs::msg::Pose &start,
+      const geometry_msgs::msg::PointStamped &goal);
 
-private:
-    const rclcpp::Logger logger_;
+  private:
+    rclcpp::Logger logger_;
 
-    // TEB-like band helpers
-    void initBand(const nav_msgs::msg::OccupancyGrid &map,
-                  const geometry_msgs::msg::Pose &start,
-                  const geometry_msgs::msg::PointStamped &goal,
-                  std::vector<geometry_msgs::msg::PoseStamped> &band,
-                  int num_initial_poses = 40);
-
-    void optimizeBand(const nav_msgs::msg::OccupancyGrid &map,
-                      std::vector<geometry_msgs::msg::PoseStamped> &band);
-
-    // gradients / costs
-    void computeSmoothnessGradient(const std::vector<geometry_msgs::msg::PoseStamped> &band,
-                                   int i,
-                                   double &gx, double &gy);
-
-    void computeObstacleGradient(const nav_msgs::msg::OccupancyGrid &map,
-                                 const geometry_msgs::msg::PoseStamped &pose,
-                                 double &gx, double &gy,
-                                 double obstacle_influence = 0.6, double max_cost_dist = 1.5);
-
-    bool worldToMapIndex(const nav_msgs::msg::OccupancyGrid &map, double wx, double wy, int &mx, int &my);
-    bool isOccupiedNearby(const nav_msgs::msg::OccupancyGrid &map, int mx, int my, int radius = 1);
-
-    // parameters (tunable)
-    int max_iterations_ = 150;
-    double smoothness_weight_ = 0.4;
-    double obstacle_weight_ = 2.0;
-    double step_size_ = 0.15; // gradient descent step
-
-    std::vector<float> sdf_; // same size as map.data, distance in meters (positive = free distance, 0 or negative = occupied)
-    int sdf_width_ = 0;
-    int sdf_height_ = 0;
-    double sdf_resolution_ = 0.0;
-    geometry_msgs::msg::Pose sdf_origin_;
-
-    // compute SDF from occupancy grid (call when map updates)
-    void computeSDF(const nav_msgs::msg::OccupancyGrid &map);
-
-    // query SDF: returns distance (meters) and gradient (dx, dy) in world frame
-    float querySDF(const nav_msgs::msg::OccupancyGrid &map, double wx, double wy, double &grad_x, double &grad_y, bool &valid);
+    // A* Algorithm Helpers
+    bool isValid(const CellIndex &cell, const nav_msgs::msg::OccupancyGrid &map);
+    double heuristic(const CellIndex &a, const CellIndex &b, const nav_msgs::msg::OccupancyGrid &map);
+    void reconstructPath(
+      const std::unordered_map<CellIndex, CellIndex, CellIndexHash> &came_from,
+      const CellIndex &current,
+      const CellIndex &start_cell,
+      const nav_msgs::msg::OccupancyGrid &map,
+      nav_msgs::msg::Path &path);
+    std::vector<CellIndex> getNeighbors(const CellIndex &cell);
 };
-} // namespace robot
+
+}
+
+#endif  
