@@ -1,3 +1,6 @@
+# watod-config.sh contents
+ACTIVE_MODULES="robot gazebo vis_tools"
+
 ## ----------------------- watod Configuration File Override ----------------------------
 
 ##
